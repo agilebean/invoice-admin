@@ -135,6 +135,11 @@ class GmailApiReadBackend:
                     from google.auth.transport.requests import Request
 
                     creds.refresh(Request())
+                    # Persist the rotated credentials: a refresh can hand back a new
+                    # refresh token and invalidate the old one, so an unread disk copy
+                    # fails the next run with invalid_grant. Same fix as email-digest
+                    # d2556c6.
+                    p.write_text(creds.to_json(), encoding="utf-8")
                 except Exception as e:
                     raise ValueError(
                         f"Could not refresh OAuth token ({p}): {e}"
