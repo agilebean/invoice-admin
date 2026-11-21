@@ -8,6 +8,7 @@ Send now uses :class:`agentkit.gmail.SmtpGmailBackend` (re-exported at
 from __future__ import annotations
 
 import base64
+import json
 import os
 from pathlib import Path
 
@@ -134,12 +135,18 @@ class GmailApiReadBackend:
                 try:
                     from google.auth.transport.requests import Request
 
+                    on_disk = json.loads(p.read_text(encoding="utf-8"))
                     creds.refresh(Request())
                     # Persist the rotated credentials: a refresh can hand back a new
                     # refresh token and invalidate the old one, so an unread disk copy
-                    # fails the next run with invalid_grant. Same fix as email-digest
-                    # d2556c6.
-                    p.write_text(creds.to_json(), encoding="utf-8")
+                    # fails the next run with invalid_grant (RULES 258). The file's own
+                    # scope list is kept: google-auth narrows creds.scopes to the subset
+                    # requested above, and writing that back silently drops the scopes
+                    # other consumers rely on.
+                    updated = json.loads(creds.to_json())
+                    if on_disk.get("scopes"):
+                        updated["scopes"] = on_disk["scopes"]
+                    p.write_text(json.dumps(updated), encoding="utf-8")
                 except Exception as e:
                     raise ValueError(
                         f"Could not refresh OAuth token ({p}): {e}"
