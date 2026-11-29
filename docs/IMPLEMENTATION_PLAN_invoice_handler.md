@@ -18,7 +18,7 @@ When instructions conflict, resolve in this **strict order** (higher wins):
 4. **`PLAN.md`** — agile ritual, CI policy, **P1** (merge `googleads_invoice` into `invoice_admin`), and the **Google Ads backward plan** (`googleads_invoice` / `run-month`). Those are **mostly out of scope** for M1–M7 unless a milestone here explicitly says to touch them.
 5. **`docs/BACKWARD_PLAN_AND_INTERVIEW.md`** — narrative context only; **not** an alternate task list for `invoice_admin` milestones.
 
-**Brave / Google Ads / billing URLs:** If the task touches headed browser, debugger attach, or “does this URL work while logged in”, also obey **`.cursor/rules/brave-for-google-ads.mdc`** in the repo (source of truth for that class of work).
+**Brave / Google Ads / billing URLs:** If the task touches headed browser, debugger attach, or “does this URL work while logged in”, also obey **`AGENTS.md`, section "Brave for Google Ads"** in the repo (source of truth for that class of work).
 
 ### 2) Vocabulary — words that confuse LLMs
 
@@ -61,7 +61,7 @@ If the user’s message is vague and **does not** select a milestone, the agent 
 | Topic | Hard rule | If you violate it |
 |-------|-----------|-------------------|
 | **SEPA / money** | **Dry-run** until Post-M7 checklist; **`MAX_AUTO_AMOUNT_EUR`**; no silent money failures | Re-read **§3 Money safety** + **M5** warnings |
-| **Brave / Google Ads** | Do **not** validate logged-in billing URLs in Cursor’s embedded browser; use **debugger attach** workflow | Read **`.cursor/rules/brave-for-google-ads.mdc`** + **`docs/REAL_WORKFLOW_AND_PREFLIGHT.md`** |
+| **Brave / Google Ads** | Do **not** validate logged-in billing URLs in a harness's built-in browser; use **debugger attach** workflow | Read **`AGENTS.md`, section "Brave for Google Ads"** + **`docs/REAL_WORKFLOW_AND_PREFLIGHT.md`** |
 | **Spark / IMAP** | Spark URL format may change; IMAP is provider-specific | **M2.8** warning; **`.env.example`** for `INVOICE_ADMIN_IMAP_*` |
 | **Idempotency** | Same file hash / same `message_id` → no duplicate tracker rows | **§3 Idempotency** |
 | **Scope** | Implement **only** the named milestone (or §5 next step). No drive-by refactors, no “while we’re here” | Repo **CLAUDE.md** scope discipline |

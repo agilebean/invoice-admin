@@ -17,7 +17,7 @@ Legend: **Wrap** = call unchanged from adapter; **Lift** = move/refactor into sh
 | `cli.py` | Removed 2026-09-07 | Full argparse surface replaced by top-level `invoice send/save` with `--client`/`--provider` registry resolution. |
 | `addresses.py` | Wrap + partial lift | Client constants mirrored in `config/handlers/outgoing_gluggle.yaml`; handler and legacy CLI still import `addresses` for parity paths—**do not delete** until sign-off (**brief §14**). |
 | `billing_period.py`, `billing_url.py` | Keep | Pure helpers; used by pipeline / run-month. |
-| `browser_download.py`, `live_brave_download.py`, `live_brave_trace.py` | Keep | Brave/WebDriver; obey `.cursor/rules/brave-for-google-ads.mdc`. |
+| `browser_download.py`, `live_brave_download.py`, `live_brave_trace.py` | Keep | Brave/WebDriver; obey `AGENTS.md`, section "Brave for Google Ads". |
 | `commission_pdf.py`, `invoice_pdf.py` | Keep | PDF parse; fixtures in `tests/fixtures/pdf/`. |
 | `gmail_api_backend.py`, `gmail_facade.py`, `gmail_smtp.py` | Keep | Gmail protocol/façade; OAuth env per README. |
 | `invoice_artifacts.py` | Keep | Filename + email copy builders. |
