@@ -4,6 +4,8 @@ from unittest.mock import patch
 
 import pytest
 
+pytest_plugins = ["agentkit.testing.hostguard"]
+
 
 @pytest.fixture(autouse=True)
 def _mock_brave_global() -> None:

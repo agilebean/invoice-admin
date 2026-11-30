@@ -165,6 +165,8 @@ def test_cli_send_yes_skips_prompt(
     from invoice_admin.handlers.outgoing_invoice import OutgoingInvoiceHandler
 
     monkeypatch.setenv("INVOICE_ADMIN_REPO_ROOT", str(tmp_path))
+    monkeypatch.delenv("GOOGLEADS_GMAIL_SMTP_APP_PASSWORD_FILE", raising=False)
+    monkeypatch.delenv("AGENTKIT_GMAIL_SMTP_APP_PASSWORD_FILE", raising=False)
     monkeypatch.setenv("GOOGLEADS_GMAIL_SMTP_APP_PASSWORD", "pw")
     _write_min_repo(tmp_path)
     monkeypatch.setattr(
@@ -253,6 +255,8 @@ def test_cli_send_prompt_confirms(
     from invoice_admin.handlers.outgoing_invoice import OutgoingInvoiceHandler
 
     monkeypatch.setenv("INVOICE_ADMIN_REPO_ROOT", str(tmp_path))
+    monkeypatch.delenv("GOOGLEADS_GMAIL_SMTP_APP_PASSWORD_FILE", raising=False)
+    monkeypatch.delenv("AGENTKIT_GMAIL_SMTP_APP_PASSWORD_FILE", raising=False)
     monkeypatch.setenv("GOOGLEADS_GMAIL_SMTP_APP_PASSWORD", "pw")
     _write_min_repo(tmp_path)
     monkeypatch.setattr(

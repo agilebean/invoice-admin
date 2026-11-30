@@ -12,6 +12,13 @@ import pytest
 from invoice_admin.core.llm import LLMProvider, MODEL_ALIASES, format_llm_cost_report
 
 
+def _invented_auth(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Point the key reader at an empty file so a test never opens the real key."""
+    auth = tmp_path / "auth.json"
+    auth.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr("agentkit.llm._litellm._AUTH_PATH", auth)
+
+
 def test_resolve_model_alias() -> None:
     p = LLMProvider()
     assert p._resolve_model("fast") == MODEL_ALIASES["fast"]
@@ -25,6 +32,7 @@ def test_resolve_model_unknown_raises() -> None:
 
 
 def test_complete_logs_success(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _invented_auth(monkeypatch, tmp_path)
     monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-test")
     log_db = tmp_path / "llm.sqlite"
     provider = LLMProvider(log_path=log_db)
@@ -48,6 +56,7 @@ def test_complete_logs_success(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
 
 
 def test_complete_logs_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _invented_auth(monkeypatch, tmp_path)
     monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-test")
     log_db = tmp_path / "llm.sqlite"
     provider = LLMProvider(log_path=log_db)
@@ -68,6 +77,7 @@ def test_complete_logs_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
 def test_complete_disables_thinking_for_cloud_aliases(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    _invented_auth(monkeypatch, tmp_path)
     monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-test")
     provider = LLMProvider(log_path=tmp_path / "llm.sqlite")
     captured: dict[str, object] = {}
