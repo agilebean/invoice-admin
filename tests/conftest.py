@@ -6,6 +6,9 @@ import pytest
 
 pytest_plugins = ["agentkit.testing.hostguard"]
 
+# No test may reach the real Claude Haiku fallback through an unmocked call.
+os.environ["AGENTKIT_LLM_FALLBACK"] = "0"
+
 
 @pytest.fixture(autouse=True)
 def _mock_brave_global() -> None:
