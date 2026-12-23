@@ -21,6 +21,9 @@ commission:
   rate: 0.03
   sender_email: "jack.copeland@theglugglejugfactory.com"
   query: 'from:jack.copeland@theglugglejugfactory.com commission'
+  summary_csv: "commission_summary.csv"
+  table_note: "GluggleJug Commissions"
+  hanji_helper: "~/Software/Prototypes/agentkit/skills/hanji/scripts/hanji_note.py"
 
 paths:
   invoice_dir: "~/Library/CloudStorage/GoogleDrive-chaehan.so@virtualfriend.chat/My Drive/2 Areas/GluggleJug/GluggleJug GoogleAds"

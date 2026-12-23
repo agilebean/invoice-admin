@@ -611,6 +611,41 @@ def _cmd_save(args: argparse.Namespace, config: object) -> int:
     print(f"  PDF: {report.pdf_path}", file=sys.stderr)
     print(f"  Date: {report.commission_date}, EUR {report.amount_eur}", file=sys.stderr)
     print(f"  Renamed: {report.renamed_filename}", file=sys.stderr)
+
+    if not args.dry_run:
+        table_note = str(comm.get("table_note") or "").strip()
+        if table_note:
+            from invoice_admin.googleads.commission_table import (
+                CommissionTableError,
+                update_hanji,
+                upsert_month,
+            )
+
+            try:
+                summary_csv = str(comm.get("summary_csv") or "commission_summary.csv").strip()
+                helper_raw = str(comm.get("hanji_helper") or "").strip()
+                if not helper_raw:
+                    raise CommissionTableError("commission.hanji_helper is not configured")
+                month = report.commission_date
+                amount = report.amount_eur
+                rows = upsert_month(dest / summary_csv, month, amount)
+                update_hanji(rows, table_note, Path(helper_raw))
+            except Exception as e:
+                print(
+                    f"Commission PDF saved, but the table was not updated: {e}",
+                    file=sys.stderr,
+                )
+                return 1
+            from decimal import Decimal
+
+            month_key = f"{month.year:04d}-{month.month:02d}"
+            year_total = sum(
+                (v for k, v in rows.items() if k.startswith(f"{month.year:04d}-")),
+                Decimal("0"),
+            )
+            print(f"Evernote note: {table_note}")
+            print(f"Month row: | {month_key} | {rows[month_key]:.2f} |")
+            print(f"{month.year} total: {year_total:.2f}")
     return 0
 
 

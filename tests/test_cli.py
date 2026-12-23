@@ -8,8 +8,15 @@ import pytest
 from invoice_admin.cli import main
 
 
-def _write_min_repo(root: Path) -> None:
+def _write_min_repo(root: Path, *, table: bool = False) -> None:
     (root / "pyproject.toml").write_text("[project]\nname = 't'\n", encoding="utf-8")
+    table_cfg = ""
+    if table:
+        table_cfg = (
+            '  summary_csv: "commission_summary.csv"\n'
+            '  table_note: "GluggleJug Commissions"\n'
+            '  hanji_helper: "~/Software/Prototypes/agentkit/skills/hanji/scripts/hanji_note.py"\n'
+        )
     inv = root / "Invoices"
     state = root / "state"
     cfg = f"""dry_run: true
@@ -45,7 +52,7 @@ commission:
   rate: 0.03
   sender_email: jack@example.com
   query: from:jack@example.com commission
-billing:
+{table_cfg}billing:
   query: from:payments-noreply@google.com billing
   brave_debug_port: 9222
 paths:
@@ -400,6 +407,160 @@ def test_cli_save_invalid_month(
     _write_min_repo(tmp_path)
     assert main(["save", "--month", "2026-13", "--dry-run"]) == 2
     assert main(["save", "--month", "july", "--dry-run"]) == 2
+
+
+def _save_report():
+    from datetime import date
+    from decimal import Decimal
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        pdf_path="/tmp/2026-11 Commission November €1234.50.pdf",
+        commission_date=date(2026, 11, 1),
+        amount_eur=Decimal("1234.50"),
+        renamed_filename="2026-11 Commission November €1234.50.pdf",
+    )
+
+
+def test_cli_save_updates_commission_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A non-dry-run save upserts the CSV, updates Hanji and prints the agent block."""
+    from unittest.mock import MagicMock, patch
+
+    from invoice_admin.googleads.gmail_api_backend import GmailApiReadBackend
+
+    monkeypatch.setenv("INVOICE_ADMIN_REPO_ROOT", str(tmp_path))
+    _write_min_repo(tmp_path, table=True)
+    monkeypatch.setattr(
+        GmailApiReadBackend, "from_env", classmethod(lambda cls: MagicMock())
+    )
+    csv_path = tmp_path / "GluggleJug Commissions" / "commission_summary.csv"
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    csv_path.write_text("Month,Commission Fee\n2026-10,500.00\n", encoding="utf-8")
+    with (
+        patch(
+            "invoice_admin.handlers.outgoing_invoice.OutgoingInvoiceHandler.save_commission",
+            return_value=_save_report(),
+        ),
+        patch(
+            "invoice_admin.googleads.commission_table.update_hanji"
+        ) as mock_hanji,
+        patch("builtins.input", return_value="y"),
+    ):
+        code = main(["save"])
+    assert code == 0
+    assert csv_path.read_text(encoding="utf-8") == (
+        "Month,Commission Fee\n"
+        "2026-10,500.00\n"
+        "2026-11,1234.50\n"
+    )
+    mock_hanji.assert_called_once()
+    rows, title, _helper = mock_hanji.call_args.args
+    assert title == "GluggleJug Commissions"
+    assert str(rows["2026-11"]) == "1234.50"
+    out = capsys.readouterr().out
+    assert "GluggleJug Commissions" in out
+    assert "| 2026-11 | 1234.50 |" in out
+    assert "1734.50" in out
+
+
+def test_cli_save_dry_run_leaves_csv_and_never_calls_hanji(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import MagicMock, patch
+
+    from invoice_admin.googleads.gmail_api_backend import GmailApiReadBackend
+    from invoice_admin.handlers.outgoing_invoice import OutgoingInvoiceHandler
+
+    monkeypatch.setenv("INVOICE_ADMIN_REPO_ROOT", str(tmp_path))
+    _write_min_repo(tmp_path, table=True)
+    monkeypatch.setattr(
+        GmailApiReadBackend, "from_env", classmethod(lambda cls: MagicMock())
+    )
+    csv_path = tmp_path / "GluggleJug Commissions" / "commission_summary.csv"
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    csv_path.write_text("Month,Commission Fee\n2026-10,500.00\n", encoding="utf-8")
+    with (
+        patch.object(OutgoingInvoiceHandler, "save_commission", return_value=_save_report()),
+        patch(
+            "invoice_admin.googleads.commission_table.update_hanji"
+        ) as mock_hanji,
+    ):
+        code = main(["save", "--dry-run"])
+    assert code == 0
+    mock_hanji.assert_not_called()
+    assert csv_path.read_text(encoding="utf-8") == (
+        "Month,Commission Fee\n"
+        "2026-10,500.00\n"
+    )
+
+
+def test_cli_save_hanji_failure_returns_1_with_pdf_saved(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from unittest.mock import MagicMock, patch
+
+    from invoice_admin.googleads.commission_table import CommissionTableError
+    from invoice_admin.googleads.gmail_api_backend import GmailApiReadBackend
+
+    monkeypatch.setenv("INVOICE_ADMIN_REPO_ROOT", str(tmp_path))
+    _write_min_repo(tmp_path, table=True)
+    monkeypatch.setattr(
+        GmailApiReadBackend, "from_env", classmethod(lambda cls: MagicMock())
+    )
+    csv_path = tmp_path / "GluggleJug Commissions" / "commission_summary.csv"
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    csv_path.write_text("Month,Commission Fee\n2026-10,500.00\n", encoding="utf-8")
+    with (
+        patch(
+            "invoice_admin.handlers.outgoing_invoice.OutgoingInvoiceHandler.save_commission",
+            return_value=_save_report(),
+        ),
+        patch(
+            "invoice_admin.googleads.commission_table.update_hanji",
+            side_effect=CommissionTableError("hanji exploded"),
+        ),
+        patch("builtins.input", return_value="y"),
+    ):
+        code = main(["save"])
+    assert code == 1
+    err = capsys.readouterr().err
+    assert "Commission PDF saved successfully." in err
+    assert "Commission PDF saved, but the table was not updated: hanji exploded" in err
+    assert csv_path.read_text(encoding="utf-8") == (
+        "Month,Commission Fee\n"
+        "2026-10,500.00\n"
+        "2026-11,1234.50\n"
+    )
+
+
+def test_cli_save_skips_table_when_table_note_absent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import MagicMock, patch
+
+    from invoice_admin.googleads.gmail_api_backend import GmailApiReadBackend
+
+    monkeypatch.setenv("INVOICE_ADMIN_REPO_ROOT", str(tmp_path))
+    _write_min_repo(tmp_path)
+    monkeypatch.setattr(
+        GmailApiReadBackend, "from_env", classmethod(lambda cls: MagicMock())
+    )
+    with (
+        patch(
+            "invoice_admin.handlers.outgoing_invoice.OutgoingInvoiceHandler.save_commission",
+            return_value=_save_report(),
+        ),
+        patch(
+            "invoice_admin.googleads.commission_table.update_hanji"
+        ) as mock_hanji,
+        patch("builtins.input", return_value="y"),
+    ):
+        code = main(["save"])
+    assert code == 0
+    mock_hanji.assert_not_called()
+    assert not (tmp_path / "GluggleJug Commissions" / "commission_summary.csv").exists()
 
 
 def test_cli_googleads_passthrough_removed() -> None:

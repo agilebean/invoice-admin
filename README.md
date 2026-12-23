@@ -63,7 +63,8 @@ invoice                 # unified entry point → invoice_admin.cli
 ```
 
 - `send` = monthly invoice to a client (Gmail → Brave download → parse → email → Google Drive).
-- `save` = commission PDF from a provider (Gmail → Downloads staging → commissions folder).
+- `save` = commission PDF from a provider (Gmail → Downloads staging → commissions folder);
+  it also updates the commission table in `commission_summary.csv` and the Hanji note "GluggleJug Commissions".
 - `send --dry-run` downloads, renames and saves the invoice, no email. `save --dry-run`
   skips the prompt and leaves the renamed PDF under `~/Downloads` only.
 - `send` asks `Confirm? (Y/n; n = dry run)`: **n** runs the download-and-save dry run,
