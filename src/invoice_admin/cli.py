@@ -636,16 +636,14 @@ def _cmd_save(args: argparse.Namespace, config: object) -> int:
                     file=sys.stderr,
                 )
                 return 1
-            from decimal import Decimal
+            from invoice_admin.googleads.commission_table import year_summary
 
             month_key = f"{month.year:04d}-{month.month:02d}"
-            year_total = sum(
-                (v for k, v in rows.items() if k.startswith(f"{month.year:04d}-")),
-                Decimal("0"),
-            )
+            total, ave = year_summary(rows)[f"{month.year:04d}"]
             print(f"Evernote note: {table_note}")
-            print(f"Month row: | {month_key} | {rows[month_key]:.2f} |")
-            print(f"{month.year} total: {year_total:.2f}")
+            print(f"Cell (row {month.month:02d}, column {month.year}): {rows[month_key]:.2f}")
+            print(f"Total {month.year}: €{total}")
+            print(f"Ave {month.year}: €{ave}")
     return 0
 
 

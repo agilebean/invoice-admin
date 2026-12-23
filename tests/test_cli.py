@@ -460,9 +460,11 @@ def test_cli_save_updates_commission_table(
     assert title == "GluggleJug Commissions"
     assert str(rows["2026-11"]) == "1234.50"
     out = capsys.readouterr().out
-    assert "GluggleJug Commissions" in out
-    assert "| 2026-11 | 1234.50 |" in out
-    assert "1734.50" in out
+    assert "Evernote note: GluggleJug Commissions" in out
+    assert "Cell (row 11, column 2026): 1234.50" in out
+    # 2026 sums to 1734.50: ROUND_HALF_UP → €1735, Ave 867.25 → €867.
+    assert "Total 2026: €1735" in out
+    assert "Ave 2026: €867" in out
 
 
 def test_cli_save_dry_run_leaves_csv_and_never_calls_hanji(

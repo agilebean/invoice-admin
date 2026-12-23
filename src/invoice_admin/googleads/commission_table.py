@@ -5,13 +5,12 @@ import os
 import subprocess
 import tempfile
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 CSV_HEADER = "Month,Commission Fee"
 SECTION_HEADING = "Commission per month"
-TABLE_HEADER = "| Month | Commission € |"
-TABLE_SEP = "|---|---:|"
+MONTHS = [f"{m:02d}" for m in range(12, 0, -1)]
 
 
 class CommissionTableError(RuntimeError):
@@ -57,17 +56,44 @@ def upsert_month(csv_path: Path, month: date, amount: Decimal) -> dict[str, Deci
     return {k: rows[k] for k in sorted(rows)}
 
 
+def _whole_euros(value: Decimal) -> int:
+    return int(value.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+def year_summary(rows: dict[str, Decimal]) -> dict[str, tuple[int, int]]:
+    """Each year's (Total, Ave) in whole euros; Ave over the months with a commission."""
+    by_year: dict[str, list[Decimal]] = {}
+    for key in sorted(rows):
+        by_year.setdefault(key[:4], []).append(rows[key])
+    summary: dict[str, tuple[int, int]] = {}
+    for year, amounts in by_year.items():
+        total = sum(amounts, Decimal("0"))
+        summary[year] = (_whole_euros(total), _whole_euros(total / len(amounts)))
+    return summary
+
+
+def _row(cells: list[str]) -> str:
+    return "| " + " | ".join(cells) + " |"
+
+
 def render_markdown(rows: dict[str, Decimal]) -> str:
-    """Render the commission table with a subtotal row after each year's last month."""
-    lines = [f"## {SECTION_HEADING}", "", TABLE_HEADER, TABLE_SEP]
-    ordered = sorted(rows)
-    for index, month in enumerate(ordered):
-        lines.append(f"| {month} | {rows[month]:.2f} |")
-        year = month[:4]
-        next_year = ordered[index + 1][:4] if index + 1 < len(ordered) else None
-        if next_year != year:
-            total = sum((rows[m] for m in ordered if m[:4] == year), Decimal("0"))
-            lines.append(f"| **{year} total** | **{total:.2f}** |")
+    """Render the year-column table: years left to right, months 12 down to 01."""
+    years = sorted({key[:4] for key in rows})
+    summary = year_summary(rows)
+    lines = [
+        f"## {SECTION_HEADING}",
+        "",
+        _row(["Year", *years]),
+        "|" + "|".join(["---"] + ["---:"] * len(years)) + "|",
+        _row(["**Total**", *(f"**€{summary[y][0]}**" for y in years)]),
+        _row(["**Ave**", *(f"**€{summary[y][1]}**" for y in years)]),
+    ]
+    for month in MONTHS:
+        cells = []
+        for year in years:
+            amount = rows.get(f"{year}-{month}")
+            cells.append("" if amount is None else f"{amount:.2f}")
+        lines.append(_row([month, *cells]))
     return "\n".join(lines) + "\n"
 
 

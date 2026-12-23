@@ -86,24 +86,85 @@ def test_upsert_month_missing_file_is_empty_table(tmp_path: Path) -> None:
     )
 
 
-def test_render_markdown_order_and_subtotals() -> None:
+def test_render_markdown_year_columns_and_month_rows() -> None:
     rows = {
+        "2024-11": Decimal("100"),
+        "2024-12": Decimal("234.5"),
         "2025-01": Decimal("50"),
-        "2024-02": Decimal("234.5"),
-        "2024-01": Decimal("100"),
     }
-    expected = (
-        "## Commission per month\n"
-        "\n"
-        "| Month | Commission € |\n"
-        "|---|---:|\n"
-        "| 2024-01 | 100.00 |\n"
-        "| 2024-02 | 234.50 |\n"
-        "| **2024 total** | **334.50** |\n"
-        "| 2025-01 | 50.00 |\n"
-        "| **2025 total** | **50.00** |\n"
-    )
-    assert render_markdown(rows) == expected
+    # 2024 sums to 334.50: ROUND_HALF_UP makes the Total €335, not €334.
+    # Its Ave is 334.50 / 2 = 167.25 → €167, over the two months with a commission.
+    expected_lines = [
+        "## Commission per month",
+        "",
+        "| Year | 2024 | 2025 |",
+        "|---|---:|---:|",
+        "| **Total** | **€335** | **€50** |",
+        "| **Ave** | **€167** | **€50** |",
+        "| 12 | 234.50 |  |",
+        "| 11 | 100.00 |  |",
+        "| 10 |  |  |",
+        "| 09 |  |  |",
+        "| 08 |  |  |",
+        "| 07 |  |  |",
+        "| 06 |  |  |",
+        "| 05 |  |  |",
+        "| 04 |  |  |",
+        "| 03 |  |  |",
+        "| 02 |  |  |",
+        "| 01 |  | 50.00 |",
+    ]
+    assert render_markdown(rows) == "\n".join(expected_lines) + "\n"
+
+
+def test_render_markdown_all_twelve_month_rows_in_order() -> None:
+    markdown = render_markdown({"2024-12": Decimal("10")})
+    month_rows = [
+        line.split("|")[1].strip()
+        for line in markdown.splitlines()
+        if line.startswith("| ") and line.split("|")[1].strip().isdigit()
+    ]
+    assert month_rows == [f"{m:02d}" for m in range(12, 0, -1)]
+
+
+def test_render_markdown_new_year_is_a_new_right_column() -> None:
+    rows = {
+        "2024-12": Decimal("10"),
+        "2025-06": Decimal("20"),
+        "2026-03": Decimal("30"),
+    }
+    markdown = render_markdown(rows)
+    lines = markdown.splitlines()
+    assert lines[2] == "| Year | 2024 | 2025 | 2026 |"
+    assert lines[3] == "|---|---:|---:|---:|"
+    assert lines[4] == "| **Total** | **€10** | **€20** | **€30** |"
+    assert lines[5] == "| **Ave** | **€10** | **€20** | **€30** |"
+    assert "| 03 |  |  | 30.00 |" in lines
+
+
+def test_year_summary_ave_over_months_present() -> None:
+    from invoice_admin.googleads.commission_table import year_summary
+
+    rows = {
+        "2024-10": Decimal("300"),
+        "2024-11": Decimal("200"),
+        "2024-12": Decimal("100"),
+        "2025-01": Decimal("42.6"),
+    }
+    assert year_summary(rows) == {"2024": (600, 200), "2025": (43, 43)}
+
+
+def test_year_summary_rounds_half_up() -> None:
+    from invoice_admin.googleads.commission_table import year_summary
+
+    # Total 334.50 → €335; Ave 334.50 / 2 = 167.25 → €167.
+    assert year_summary(
+        {"2024-11": Decimal("100"), "2024-12": Decimal("234.50")}
+    ) == {"2024": (335, 167)}
+    # Ave 201 / 2 = 100.5 → €101 under ROUND_HALF_UP.
+    assert year_summary(
+        {"2024-11": Decimal("101"), "2024-12": Decimal("100")}
+    ) == {"2024": (201, 101)}
 
 
 def _fake_run(returncode: int = 0, stdout: str = "", stderr: str = ""):
@@ -129,12 +190,11 @@ def test_update_hanji_replaces_section_body_without_heading(tmp_path: Path) -> N
     ]
     assert cmd[5] == "--text"
     body = cmd[6]
-    assert body == (
-        "| Month | Commission € |\n"
-        "|---|---:|\n"
-        "| 2024-01 | 100.00 |\n"
-        "| **2024 total** | **100.00** |\n"
-    )
+    assert body.startswith("| Year | 2024 |\n|---|---:|\n")
+    assert "| **Total** | **€100** |" in body
+    assert "| **Ave** | **€100** |" in body
+    assert "| 01 | 100.00 |" in body
+    assert "| 12 |  |" in body
     assert mock_run.call_args.kwargs.get("check") is not True
 
 
